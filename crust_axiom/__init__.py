@@ -47,6 +47,27 @@ def research(record):
         event["pr"] = pr
     return event
 
+def benchmark(benchmark_id, revision, fixture_size, cpu_ms, peak_rss_bytes, *, median_cu=None, checked_cases=None):
+    """A measured host benchmark summary, not evidence of formal correctness."""
+    event = {"kind": "benchmark", "benchmark_id": safe_id(benchmark_id)}
+    if not isinstance(revision, str) or not REV.fullmatch(revision):
+        raise ValueError("invalid source revision")
+    event["revision"] = revision
+    for name, value in (("fixture_size", fixture_size), ("peak_rss_bytes", peak_rss_bytes),
+                        ("checked_cases", checked_cases)):
+        if name == "checked_cases" and value is None:
+            continue
+        if type(value) is not int or not 0 <= value <= 10**12:
+            raise ValueError("invalid count")
+        event[name] = value
+    for name, value in (("cpu_ms", cpu_ms), ("median_cu", median_cu)):
+        if name == "median_cu" and value is None:
+            continue
+        if type(value) not in (float, int) or not 0 <= value <= 10**12:
+            raise ValueError("invalid measurement")
+        event[name] = value
+    return event
+
 def snapshot(catalog):
     events = [bounty(s) for s in catalog["slots"]] + [research(r) for r in catalog["research"]]
     for event in events:
@@ -80,6 +101,8 @@ def send(events, *, environ=None, opener=None):
             clean = bounty(event)
         elif kind == "research":
             clean = research(event)
+        elif kind == "benchmark":
+            clean = benchmark(event["benchmark_id"], event["revision"], event["fixture_size"], event["cpu_ms"], event["peak_rss_bytes"], median_cu=event.get("median_cu"), checked_cases=event.get("checked_cases"))
         elif kind == "log":
             clean = log_event(event.get("code"), event.get("level"))
         else:
