@@ -72,6 +72,15 @@ def benchmark(benchmark_id, revision, fixture_size, cpu_ms, peak_rss_bytes, *, m
         event[name] = value
     return event
 
+MCP_METHODS = {"initialize", "notifications/initialized", "ping", "tools/list", "tools/call", "resources/list", "resources/read", "prompts/list", "prompts/get", "other"}
+def mcp_event(method, duration_ms, outcome):
+    if method not in MCP_METHODS or outcome not in {"ok", "error"}:
+        raise ValueError("invalid MCP metadata")
+    if type(duration_ms) not in (int, float) or not 0 <= duration_ms <= 600_000:
+        raise ValueError("invalid duration")
+    return {"kind": "mcp", "server": "crust.trade/mcp", "method": method,
+            "duration_ms": duration_ms, "outcome": outcome}
+
 def snapshot(catalog):
     events = [bounty(s) for s in catalog["slots"]] + [research(r) for r in catalog["research"]]
     for event in events:
@@ -107,6 +116,8 @@ def send(events, *, environ=None, opener=None):
             clean = research(event)
         elif kind == "benchmark":
             clean = benchmark(event["benchmark_id"], event["revision"], event["fixture_size"], event["cpu_ms"], event["peak_rss_bytes"], median_cu=event.get("median_cu"), checked_cases=event.get("checked_cases"))
+        elif kind == "mcp":
+            clean = mcp_event(event["method"], event["duration_ms"], event["outcome"])
         elif kind == "log":
             clean = log_event(event.get("code"), event.get("level"))
         else:
