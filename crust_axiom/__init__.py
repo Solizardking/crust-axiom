@@ -30,8 +30,12 @@ def bounty(slot):
     amount = slot["reward_sol"]
     if type(amount) not in (int, float) or not 0 <= amount <= 100:
         raise ValueError("invalid reward")
-    return {"kind": "bounty", "slot_id": safe_id(slot["slot_id"]),
-            "status": status, "reward_sol": amount}
+    event = {"kind": "bounty", "slot_id": safe_id(slot["slot_id"]),
+             "status": status, "reward_sol": amount}
+    contributor = slot.get("contributor")
+    if isinstance(contributor, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", contributor):
+        event["contributor"] = contributor.lower()
+    return event
 
 def research(record):
     track = record["track"]
